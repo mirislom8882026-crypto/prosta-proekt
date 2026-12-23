@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kaspi & Наличными — Учет сумм</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>Учет сумм</h1>
+      <p class="subtitle">Kaspi и Наличные</p>
+    </header>
+    <section class="input-card">
+      <div class="date-row">
+        <button type="button" id="dateToggleBtn" class="date-btn">
+          <span class="date-icon">📅</span>
+          <span id="selectedDateLabel">Сегодня</span>
+        </button>
+        <input type="date" id="datePicker" class="date-picker-hidden" />
+      </div>
+
+      <div class="input-group">
+        <input
+          type="text"
+          id="amountInput"
+          inputmode="numeric"
+          placeholder="напишите сумму"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="toggle-group">
+        <button type="button" class="toggle-btn kaspi active" data-type="kaspi">
+          kaspi
+        </button>
+        <button type="button" class="toggle-btn cash" data-type="cash">
+          наличными
+        </button>
+      </div>
+
+      <button type="button" id="addBtn" class="add-btn">добавить</button>
+    </section>
+
+    <section class="lists-grid">
+      <div class="list-card kaspi-card">
+        <div class="list-header">
+          <h2 class="kaspi-title">kaspi</h2>
+          <span class="subtotal" id="kaspiSubtotal">0 ₸</span>
+        </div>
+        <div class="list-scroll" id="kaspiList"></div>
+      </div>
+
+      <div class="list-card cash-card">
+        <div class="list-header">
+          <h2 class="cash-title">наличными</h2>
+          <span class="subtotal" id="cashSubtotal">0 ₸</span>
+        </div>
+        <div class="list-scroll" id="cashList"></div>
+      </div>
+    </section>
+
+    <footer class="total-bar">
+      <span class="total-label" id="totalLabel">Общая сумма (Сегодня)</span>
+      <span class="total-value" id="grandTotal">0 ₸</span>
+    </footer>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">Учирасизми?</h3>
+      <p class="modal-amount" id="modalAmount"></p>
+      <div class="modal-actions">
+        <button type="button" id="cancelDeleteBtn" class="modal-btn cancel">Йўқ</button>
+        <button type="button" id="confirmDeleteBtn" class="modal-btn confirm">Ҳа, ўчириш</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
