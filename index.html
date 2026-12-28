@@ -11,7 +11,12 @@
     <header class="header">
       <h1>Учет сумм</h1>
       <p class="subtitle">Kaspi и Наличные</p>
+      <div class="sync-status" id="syncStatus" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="syncStatusText">Готово к отправке в Google Sheets</span>
+      </div>
     </header>
+
     <section class="input-card">
       <div class="date-row">
         <button type="button" id="dateToggleBtn" class="date-btn">
@@ -19,7 +24,20 @@
           <span id="selectedDateLabel">Сегодня</span>
         </button>
         <input type="date" id="datePicker" class="date-picker-hidden" />
+
+        <a
+          href="https://docs.google.com/spreadsheets/d/1jI_4iBbssTWVSuKTxBA96bCnjw3fjF1Nk-HKKZ0NCeE/edit?usp=sharing"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="sheet-btn"
+          title="Google Таблицани очиш"
+        >
+          <span class="sheet-icon">📊</span>
+          <span>Excel</span>
+        </a>
       </div>
+
+      <div class="saved-dates-bar" id="savedDatesBar" aria-label="Сақланган саналар"></div>
 
       <div class="input-group">
         <input

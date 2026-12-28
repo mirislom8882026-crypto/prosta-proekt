@@ -1,25 +1,55 @@
-const STORAGE_KEY = "kaspi_cash_tracker_by_date_v2";
-const LEGACY_STORAGE_KEY = "kaspi_cash_tracker_v1";
+const STORAGE_KEY = "kaspi_cash_tracker_by_date_v3";
+const LEGACY_KEYS = ["kaspi_cash_tracker_by_date_v2", "kaspi_cash_tracker_v1"];
 
-// Ўзингизнинг Apps Script URL манзилингизни шу ерга қўйинг:
-const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxaz4ILbiqsJSGxEe4sy-l3S-Ww9Ip8AwrYPZOs2Tg1D1Ka7_4QCTjRUwVJLFZbBj-lLA/exec";
+const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbyfkvy9lNt5QdNmZnh7LMl8UK6CrLWRTQMR7mTj96K6I70E34xU3Z3_r0sk6Tgq1kIT9g/exec";
+
+const syncStatusEl = document.getElementById("syncStatus");
+const syncStatusTextEl = document.getElementById("syncStatusText");
+const savedDatesBar = document.getElementById("savedDatesBar");
+
+function setSyncStatus(state, message) {
+  if (!syncStatusEl || !syncStatusTextEl) return;
+  syncStatusEl.className = "sync-status " + state;
+  syncStatusTextEl.textContent = message;
+}
 
 function sendToGoogleSheet(action, type, amount, dateStr) {
-  if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("СИЗНИНГ_")) return;
+  if (!GOOGLE_SHEET_URL || !GOOGLE_SHEET_URL.startsWith("https://script.google.com/")) {
+    setSyncStatus("error", "Apps Script URL нотўғри");
+    return;
+  }
 
   const typeLabel = type === "kaspi" ? "kaspi" : "наличными";
+  const payload = {
+    action: action,
+    type: typeLabel,
+    amount: amount,
+    date: dateStr
+  };
+
+  setSyncStatus("sending", "Google Sheets га юборилмоқда...");
 
   fetch(GOOGLE_SHEET_URL, {
     method: "POST",
     mode: "no-cors",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({
-      action: action, // "add" ёки "delete"
-      type: typeLabel,
-      amount: amount,
-      date: dateStr
+    body: JSON.stringify(payload)
+  })
+    .then(() => {
+      setSyncStatus("ok", action === "delete" ? "Ўчирилгани (қизил) юборилди" : "Қўшилгани Excel га юборилди");
     })
-  }).catch((err) => console.error("Google Sheet хатоси:", err));
+    .catch((err) => {
+      console.error("Google Sheet POST хатоси:", err);
+      const params = new URLSearchParams({
+        action: action,
+        type: typeLabel,
+        amount: String(amount),
+        date: String(dateStr || "")
+      });
+      fetch(`${GOOGLE_SHEET_URL}?${params.toString()}`, { mode: "no-cors" })
+        .then(() => setSyncStatus("ok", "Захира усулда юборилди"))
+        .catch(() => setSyncStatus("error", "Интернет ёки Apps Script рухсатини текширинг"));
+    });
 }
 
 function getTodayISO() {
@@ -40,7 +70,7 @@ const todayISO = getTodayISO();
 let selectedDate = todayISO;
 let allData = loadData();
 let selectedType = "kaspi";
-let pendingDelete = null; // { type: 'kaspi' | 'cash', index: number }
+let pendingDelete = null;
 
 const dateToggleBtn = document.getElementById("dateToggleBtn");
 const selectedDateLabel = document.getElementById("selectedDateLabel");
@@ -60,9 +90,18 @@ const modalAmount = document.getElementById("modalAmount");
 const cancelDeleteBtn = document.getElementById("cancelDeleteBtn");
 const confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
 
+function normalizeBucket(bucket) {
+  return {
+    kaspi: Array.isArray(bucket?.kaspi) ? bucket.kaspi : [],
+    cash: Array.isArray(bucket?.cash) ? bucket.cash : []
+  };
+}
+
 function ensureDateBucket(iso) {
   if (!allData[iso]) {
     allData[iso] = { kaspi: [], cash: [] };
+  } else {
+    allData[iso] = normalizeBucket(allData[iso]);
   }
   return allData[iso];
 }
@@ -72,41 +111,83 @@ function loadData() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") return parsed;
+      if (parsed && typeof parsed === "object") {
+        const clean = {};
+        Object.keys(parsed).forEach((k) => {
+          clean[k] = normalizeBucket(parsed[k]);
+        });
+        return clean;
+      }
     }
 
-    // Эски маълумотлар бўлса, бугунги санага кўчириб ўтиш
-    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacyRaw) {
-      const legacy = JSON.parse(legacyRaw);
+    // Эски версиялардаги маълумотларни йўқотмасдан кўчириб ўтиш
+    const v2Raw = localStorage.getItem(LEGACY_KEYS[0]);
+    if (v2Raw) {
+      const parsed = JSON.parse(v2Raw);
+      if (parsed && typeof parsed === "object") {
+        const clean = {};
+        Object.keys(parsed).forEach((k) => {
+          clean[k] = normalizeBucket(parsed[k]);
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+        return clean;
+      }
+    }
+
+    const v1Raw = localStorage.getItem(LEGACY_KEYS[1]);
+    if (v1Raw) {
+      const legacy = JSON.parse(v1Raw);
       const migrated = {
-        [todayISO]: {
-          kaspi: Array.isArray(legacy.kaspi) ? legacy.kaspi : [],
-          cash: Array.isArray(legacy.cash) ? legacy.cash : []
-        }
+        [todayISO]: normalizeBucket(legacy)
       };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
       return migrated;
     }
 
-    return {
-      [todayISO]: {
-        kaspi: [54000, 120000, 40000],
-        cash: []
-      }
+    const initial = {
+      [todayISO]: { kaspi: [54000, 120000, 40000], cash: [] }
     };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+    return initial;
   } catch {
-    return {
-      [todayISO]: { kaspi: [], cash: [] }
-    };
+    return { [todayISO]: { kaspi: [], cash: [] } };
   }
 }
 
 function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+  } catch (e) {
+    console.error("localStorage сақлаш хатоси:", e);
+  }
 }
 
 function formatNumber(num) {
   return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+function renderSavedDates() {
+  if (!savedDatesBar) return;
+  savedDatesBar.innerHTML = "";
+
+  const dates = Object.keys(allData)
+    .filter((d) => {
+      const b = normalizeBucket(allData[d]);
+      return b.kaspi.length > 0 || b.cash.length > 0 || d === todayISO || d === selectedDate;
+    })
+    .sort((a, b) => b.localeCompare(a));
+
+  dates.forEach((iso) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "date-chip" + (iso === selectedDate ? " active" : "");
+    btn.textContent = formatDisplayDate(iso);
+    btn.addEventListener("click", () => {
+      selectedDate = iso;
+      render();
+    });
+    savedDatesBar.appendChild(btn);
+  });
 }
 
 function renderList(container, items, type) {
@@ -148,6 +229,7 @@ function render() {
   datePicker.value = selectedDate;
   totalLabel.textContent = `Общая сумма (${label})`;
 
+  renderSavedDates();
   renderList(kaspiList, dayData.kaspi, "kaspi");
   renderList(cashList, dayData.cash, "cash");
 
@@ -201,6 +283,8 @@ dateToggleBtn.addEventListener("click", () => {
 datePicker.addEventListener("change", (e) => {
   if (e.target.value) {
     selectedDate = e.target.value;
+    ensureDateBucket(selectedDate);
+    saveData();
     render();
   }
 });
